@@ -125,5 +125,5 @@ The replay Operational AI Agent starts automatically on container boot, polls `/
 
 1. **Inherent Market Uncertainty:** Daily single-stock close-to-close direction is high-noise and non-stationary. Probabilities are regularized and calibrated toward the causal base rate to minimize Brier loss rather than claiming high certainty.
 2. **Data Availability & Scope:** Signals rely exclusively on split/dividend-adjusted daily OHLCV bars for NVDA. Earnings releases, macro announcements, order-book liquidity, and intraday news are outside the model's information set.
-3. **Regime Shifts & Drift Lag:** Statistical drift detection requires a rolling window (20 sessions) and matured-label bias requires delayed outcomes (15 sessions), meaning abrupt overnight regime shifts can degrade short-term accuracy before adaptation completes.
+3. **Regime Shifts & Drift Lag:** Statistical drift detection requires a rolling window (40 sessions) and matured-label bias requires delayed outcomes (20 sessions), meaning abrupt overnight regime shifts can degrade short-term accuracy before adaptation completes.
 4. **Research Simulation Only — No Guarantee of Returns:** This service is a simulated equity-research signal API, not investment advice or an automated trade execution system; historical out-of-sample Brier skill provides no guarantee of future profitability.

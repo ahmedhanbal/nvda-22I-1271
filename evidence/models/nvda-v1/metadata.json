@@ -1,0 +1,174 @@
+{
+  "blend_lr_weight": 0.0,
+  "candidate_benchmarks": {
+    "calibrated_blend": {
+      "balanced_accuracy": 0.482537,
+      "baseline_brier_score": 0.250647,
+      "brier_score": 0.250542,
+      "brier_skill": 0.000422,
+      "coverage": 1.0,
+      "log_loss": 0.694302,
+      "n_val_samples": 529,
+      "prob_mean": 0.532461,
+      "prob_std": 0.051448,
+      "raw_accuracy": 0.508507
+    },
+    "hist_gbm": {
+      "balanced_accuracy": 0.491894,
+      "baseline_brier_score": 0.250647,
+      "brier_score": 0.249646,
+      "brier_skill": 0.003994,
+      "coverage": 1.0,
+      "log_loss": 0.692465,
+      "n_val_samples": 529,
+      "prob_mean": 0.523247,
+      "prob_std": 0.034536,
+      "raw_accuracy": 0.517958
+    },
+    "logistic_l2": {
+      "balanced_accuracy": 0.490954,
+      "baseline_brier_score": 0.250647,
+      "brier_score": 0.252098,
+      "brier_skill": 0.0,
+      "coverage": 1.0,
+      "log_loss": 0.697701,
+      "n_val_samples": 529,
+      "prob_mean": 0.537246,
+      "prob_std": 0.066868,
+      "raw_accuracy": 0.514178
+    }
+  },
+  "data_sha256": "c6179c0af1710230a3cb47b51306883f75afce509cb0054730d24f02cd22854b",
+  "dvc_revision": "fff034de8dd6e988811681b7c199d596",
+  "feature_columns": [
+    "ret_1d",
+    "ret_2d",
+    "ret_3d",
+    "ret_5d",
+    "ret_10d",
+    "ret_20d",
+    "vol_5d",
+    "vol_10d",
+    "vol_20d",
+    "vol_ratio_5_20",
+    "hl_range",
+    "co_body",
+    "close_pos",
+    "overnight_gap",
+    "ema_spread_5_20",
+    "price_sma20_ratio",
+    "rsi_14",
+    "vol_log_z20"
+  ],
+  "gate_decision": {
+    "candidate_metrics": {
+      "balanced_accuracy": 0.491894,
+      "baseline_brier_score": 0.250647,
+      "brier_score": 0.249646,
+      "brier_skill": 0.003994,
+      "coverage": 1.0,
+      "log_loss": 0.692465,
+      "n_val_samples": 529,
+      "prob_mean": 0.523247,
+      "prob_std": 0.034536,
+      "raw_accuracy": 0.517958
+    },
+    "criteria": {
+      "gate_max_brier": 0.255,
+      "gate_max_prob_mean": 0.98,
+      "gate_max_regression_vs_incumbent": 0.005,
+      "gate_min_prob_mean": 0.02,
+      "gate_min_prob_std": 0.002,
+      "min_validation_transitions": 40,
+      "trigger_reason": "dvc_snapshot_v1_initial"
+    },
+    "incumbent_metrics": null,
+    "passed": true,
+    "reasons": [
+      "all_frozen_quality_checks_passed"
+    ]
+  },
+  "mlflow_experiment": "nvda-market-intelligence",
+  "mlflow_run_id": "2018575ba20949389ba3859fc59dd3b4",
+  "model_family": "hist_gbm",
+  "model_path": "C:\\Users\\ahmed\\Code\\mlops_project\\nvda-22I-1271\\evidence\\models\\nvda-v1\\model.joblib",
+  "model_sha256": "37ccd2c67df6ff310ebb16187c66d2c9bc762d05038e1f356ae8bd0627854cbe",
+  "model_version": "nvda-v1",
+  "n_supervised_rows": 961,
+  "reference_stats": {
+    "n_train_rows": 961,
+    "psi_bins": {
+      "hl_range": {
+        "edges": [
+          -1000000000000.0,
+          0.014705882343538465,
+          0.018744550994444383,
+          0.022671266622636015,
+          0.02980769229336173,
+          1000000000000.0
+        ],
+        "expected_props": [
+          0.1997929606625259,
+          0.1997929606625259,
+          0.20082815734989648,
+          0.19875776397515527,
+          0.20082815734989648
+        ]
+      },
+      "ret_1d": {
+        "edges": [
+          -1000000000000.0,
+          -0.009895627754223923,
+          -0.0014162302324631781,
+          0.004228336109521451,
+          0.013561718992187277,
+          1000000000000.0
+        ],
+        "expected_props": [
+          0.1997929606625259,
+          0.1997929606625259,
+          0.20082815734989648,
+          0.19875776397515527,
+          0.20082815734989648
+        ]
+      },
+      "vol_log_z20": {
+        "edges": [
+          -1000000000000.0,
+          -0.8083241901660884,
+          -0.3466570662798313,
+          0.16592506153418074,
+          0.8406925873872118,
+          1000000000000.0
+        ],
+        "expected_props": [
+          0.1997929606625259,
+          0.1997929606625259,
+          0.20082815734989648,
+          0.19875776397515527,
+          0.20082815734989648
+        ]
+      }
+    },
+    "ref_brier_score": 0.249646,
+    "ref_mean_ret_1d": 0.0022501458268121117,
+    "ref_mean_vol_20d": 0.01783729731305062,
+    "ref_median_vol_20d": 0.015752144901191523,
+    "ref_std_ret_1d": 0.02068290945202407
+  },
+  "shrinkage": 0.55,
+  "trained_through": "2016-12-30",
+  "trigger_reason": "dvc_snapshot_v1_initial",
+  "validation_metrics": {
+    "balanced_accuracy": 0.491894,
+    "baseline_brier_score": 0.250647,
+    "brier_score": 0.249646,
+    "brier_skill": 0.003994,
+    "coverage": 1.0,
+    "log_loss": 0.692465,
+    "n_val_samples": 529,
+    "prob_mean": 0.523247,
+    "prob_std": 0.034536,
+    "raw_accuracy": 0.517958
+  }
+}

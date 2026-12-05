@@ -2,30 +2,30 @@
   "data_sha256": "24a701d096e986c7cc007188d60785e31cfc3074e250081ac1269108543583c9",
   "dvc_revision": "runtime-snapshot",
   "mlflow_experiment": "nvda-market-intelligence",
-  "mlflow_run_id": "4acfe87f79cd4c159a8df121057e1d5a",
+  "mlflow_run_id": "3277d2120cbb43e39662827c4d7f4c9f",
   "model_family": "hist_gbm",
   "model_path": "C:\\Users\\ahmed\\Code\\mlops_project\\nvda-22I-1271\\evidence\\replay_sim\\_replay_models\\nvda-v2\\model.joblib",
   "model_sha256": "2601e59c3df293bb4c0d93bc52388d273e6825aea615d4cb20d54dfb0f68cafc",
   "model_version": "nvda-v2",
   "previous_version": "nvda-v1",
-  "promoted_at_utc": "2026-12-05T06:35:24Z",
+  "promoted_at_utc": "2026-12-05T06:45:47Z",
   "promotion_history": [
     {
       "action": "PROMOTE",
       "from_version": null,
-      "mlflow_run_id": "e9d5708310c745f6864eb40f6d0b4e81",
+      "mlflow_run_id": "e0a7eff9b3894d12b560e56dcf0dee48",
       "model_sha256": "284bc25c7ef61645020c4670510c80798f675e6550a9956c4f6e092222971036",
       "reason": "quality_gate_passed:replay_baseline_v1",
-      "timestamp_utc": "2026-12-05T06:35:19Z",
+      "timestamp_utc": "2026-12-05T06:45:43Z",
       "to_version": "nvda-v1"
     },
     {
       "action": "PROMOTE",
       "from_version": "nvda-v1",
-      "mlflow_run_id": "4acfe87f79cd4c159a8df121057e1d5a",
+      "mlflow_run_id": "3277d2120cbb43e39662827c4d7f4c9f",
       "model_sha256": "2601e59c3df293bb4c0d93bc52388d273e6825aea615d4cb20d54dfb0f68cafc",
       "reason": "quality_gate_passed:drift:evt-0004",
-      "timestamp_utc": "2026-12-05T06:35:24Z",
+      "timestamp_utc": "2026-12-05T06:45:47Z",
       "to_version": "nvda-v2"
     }
   ],

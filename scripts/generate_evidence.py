@@ -29,7 +29,9 @@ def main() -> None:
         shutil.rmtree(sim_dir)
     sim_dir.mkdir(parents=True, exist_ok=True)
 
-    work_models = sim_dir / "_models"
+    work_models = ev_root / "models"
+    if work_models.exists():
+        shutil.rmtree(work_models)
     import tempfile
     mlflow_db = Path(tempfile.gettempdir()) / "nvda_evidence_mlflow.db"
     if mlflow_db.exists():
@@ -205,8 +207,14 @@ def main() -> None:
         json.dumps(lifecycle_proof, indent=2), encoding="utf-8"
     )
 
-    # Remove transient binary sqlite/joblib artifacts from evidence/replay_sim (keep clean JSON/JSONL!)
-    shutil.rmtree(work_models, ignore_errors=True)
+    # Normalize model_path in evidence/model_manifest.json to portable repo-relative POSIX path
+    manifest_file = ev_root / "model_manifest.json"
+    if manifest_file.exists():
+        m = json.loads(manifest_file.read_text(encoding="utf-8"))
+        m["model_path"] = f"evidence/models/{m['model_version']}/model.joblib"
+        manifest_file.write_text(json.dumps(m, indent=2, sort_keys=True), encoding="utf-8")
+
+    # Remove transient replay working dirs (keep evidence/models/ verifiable!)
     shutil.rmtree(replay_models, ignore_errors=True)
     for p in sim_dir.glob("state.db*"):
         try:

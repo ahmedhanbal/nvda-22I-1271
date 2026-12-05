@@ -1,0 +1,34 @@
+{
+  "active_version": "nvda-v1",
+  "history": [
+    {
+      "action": "PROMOTE",
+      "from_version": null,
+      "mlflow_run_id": "2018575ba20949389ba3859fc59dd3b4",
+      "model_sha256": "37ccd2c67df6ff310ebb16187c66d2c9bc762d05038e1f356ae8bd0627854cbe",
+      "reason": "quality_gate_passed:dvc_snapshot_v1_initial",
+      "timestamp_utc": "2026-12-05T06:45:39Z",
+      "to_version": "nvda-v1"
+    },
+    {
+      "action": "PROMOTE",
+      "from_version": "nvda-v1",
+      "mlflow_run_id": "8dc90811610e4ba082eb76573a55e5a3",
+      "model_sha256": "f23b5d761739e1cbc0076ca479a9ae882f4a2da83ed73270dadf8354b9a7eeb7",
+      "reason": "quality_gate_passed:dvc_snapshot_v2_update",
+      "timestamp_utc": "2026-12-05T06:45:41Z",
+      "to_version": "nvda-v2"
+    },
+    {
+      "action": "ROLLBACK",
+      "from_version": "nvda-v2",
+      "mlflow_run_id": "2018575ba20949389ba3859fc59dd3b4",
+      "model_sha256": "37ccd2c67df6ff310ebb16187c66d2c9bc762d05038e1f356ae8bd0627854cbe",
+      "reason": "rollback_capability_verification",
+      "timestamp_utc": "2026-12-05T06:45:48Z",
+      "to_version": "nvda-v1"
+    }
+  ],
+  "previous_version": "nvda-v2",
+  "updated_at_utc": "2026-12-05T06:45:48Z"
+}
