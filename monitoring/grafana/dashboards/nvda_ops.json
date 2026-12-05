@@ -1,0 +1,115 @@
+{
+  "id": null,
+  "uid": "nvda-ops-22i-1271",
+  "title": "NVDA Market Intelligence — Operational Dashboard (22I-1271)",
+  "tags": ["nvda", "mlops", "22I-1271"],
+  "timezone": "utc",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "5s",
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Drift Detected (0=OK, 1=Alert)",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"x": 0, "y": 0, "w": 6, "h": 4},
+      "targets": [{"expr": "nvda_drift_detected", "refId": "A"}],
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [{"color": "green", "value": null}, {"color": "red", "value": 1}]
+          }
+        }
+      }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Accepted Predictions (PREDICTED)",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"x": 6, "y": 0, "w": 6, "h": 4},
+      "targets": [{"expr": "nvda_predictions_total{status=\"PREDICTED\"}", "refId": "A"}]
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Accepted Abstentions (ABSTAINED)",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"x": 12, "y": 0, "w": 6, "h": 4},
+      "targets": [{"expr": "nvda_predictions_total{status=\"ABSTAINED\"}", "refId": "A"}]
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Data Validation Failures",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"x": 18, "y": 0, "w": 6, "h": 4},
+      "targets": [{"expr": "nvda_data_validation_failures_total", "refId": "A"}],
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [{"color": "green", "value": null}, {"color": "orange", "value": 1}]
+          }
+        }
+      }
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Predictions & Submission Failures",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"x": 0, "y": 4, "w": 12, "h": 8},
+      "targets": [
+        {"expr": "nvda_predictions_total{status=\"PREDICTED\"}", "legendFormat": "Predicted", "refId": "A"},
+        {"expr": "nvda_predictions_total{status=\"ABSTAINED\"}", "legendFormat": "Abstained", "refId": "B"},
+        {"expr": "nvda_submission_failures_total", "legendFormat": "Submission Failures", "refId": "C"}
+      ]
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Drift Statistics (Max PSI, Volatility Ratio & Matured Brier)",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"x": 12, "y": 4, "w": 12, "h": 8},
+      "targets": [
+        {"expr": "nvda_drift_max_psi", "legendFormat": "Max PSI", "refId": "A"},
+        {"expr": "nvda_drift_vol_ratio", "legendFormat": "Vol Ratio (20d/ref)", "refId": "B"},
+        {"expr": "nvda_matured_brier_score", "legendFormat": "Matured Brier", "refId": "C"}
+      ]
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Event Processing Latency (p50 / p95 seconds)",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"x": 0, "y": 12, "w": 12, "h": 8},
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.50, sum(rate(nvda_prediction_latency_seconds_bucket[5m])) by (le))",
+          "legendFormat": "p50 latency (s)",
+          "refId": "A"
+        },
+        {
+          "expr": "histogram_quantile(0.95, sum(rate(nvda_prediction_latency_seconds_bucket[5m])) by (le))",
+          "legendFormat": "p95 latency (s)",
+          "refId": "B"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "Model Lifecycle: Retrains (Promoted / Rejected / Failed)",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"x": 12, "y": 12, "w": 12, "h": 8},
+      "targets": [
+        {"expr": "nvda_model_retrains_total{outcome=\"promoted\"}", "legendFormat": "Promoted", "refId": "A"},
+        {"expr": "nvda_model_retrains_total{outcome=\"rejected\"}", "legendFormat": "Rejected", "refId": "B"},
+        {"expr": "nvda_model_retrains_total{outcome=\"failed\"}", "legendFormat": "Failed", "refId": "C"}
+      ]
+    }
+  ]
+}

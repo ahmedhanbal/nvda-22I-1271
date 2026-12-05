@@ -1,0 +1,152 @@
+services:
+  mlflow:
+    build: .
+    container_name: nvda-mlflow
+    command:
+      - mlflow
+      - server
+      - --host
+      - "0.0.0.0"
+      - --port
+      - "5000"
+      - --backend-store-uri
+      - sqlite:////mlflow/mlflow.db
+      - --default-artifact-root
+      - /mlflow/artifacts
+    ports:
+      - "5000:5000"
+    volumes:
+      - mlflow_data:/mlflow
+    networks:
+      - nvda_net
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:5000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  api:
+    build: .
+    container_name: nvda-api
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      ROLL_NO: ${ROLL_NO:-22I-1271}
+      DATA_MODE: ${DATA_MODE:-offline}
+      DATASET_PATH: ${DATASET_PATH:-/data/nvda.csv}
+      MARKET_API_URL: ${MARKET_API_URL:-}
+      MARKET_API_TOKEN: ${MARKET_API_TOKEN:-}
+      SESSION_ID: ${SESSION_ID:-}
+      POLL_SECONDS: ${POLL_SECONDS:-5}
+      BARS_LIMIT: ${BARS_LIMIT:-750}
+      EVIDENCE_PATH: ${EVIDENCE_PATH:-/evidence}
+      MODELS_DIR: ${MODELS_DIR:-/models}
+      MLFLOW_TRACKING_URI: ${MLFLOW_TRACKING_URI:-http://mlflow:5000}
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./data:/data:ro
+      - evidence_data:/evidence
+      - models_data:/models
+      - mlflow_data:/mlflow
+    depends_on:
+      mlflow:
+        condition: service_healthy
+    networks:
+      - nvda_net
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  alertmanager:
+    image: prom/alertmanager:v0.27.0
+    container_name: nvda-alertmanager
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      SLACK_WEBHOOK_URL: ${SLACK_WEBHOOK_URL:-}
+    entrypoint: ["/bin/sh", "/etc/alertmanager/entrypoint.sh"]
+    ports:
+      - "9093:9093"
+    volumes:
+      - ./monitoring/alertmanager.yml.tmpl:/etc/alertmanager/alertmanager.yml.tmpl:ro
+      - ./monitoring/alertmanager-entrypoint.sh:/etc/alertmanager/entrypoint.sh:ro
+    networks:
+      - nvda_net
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    container_name: nvda-prometheus
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --web.enable-lifecycle
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/alert_rules.yml:/etc/prometheus/alert_rules.yml:ro
+      - prometheus_data:/prometheus
+    depends_on:
+      - api
+      - alertmanager
+    networks:
+      - nvda_net
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:11.3.1
+    container_name: nvda-grafana
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana
+    depends_on:
+      - prometheus
+    networks:
+      - nvda_net
+    restart: unless-stopped
+
+  mock-market:
+    build: .
+    container_name: nvda-mock-market
+    profiles: ["sim"]
+    command: ["uvicorn", "src.mock_server.server:app", "--host", "0.0.0.0", "--port", "8080"]
+    environment:
+      DATASET_PATH: /data/nvda.csv
+      MOCK_SESSION_ID: ${MOCK_SESSION_ID:-sim-01}
+      MOCK_API_TOKEN: ${MOCK_API_TOKEN:-dev-mock-token}
+      MOCK_ROLL_NO: ${ROLL_NO:-22I-1271}
+      MOCK_POLL_SECONDS: "1"
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./data:/data:ro
+    networks:
+      - nvda_net
+
+networks:
+  nvda_net:
+    driver: bridge
+
+volumes:
+  evidence_data:
+  models_data:
+  mlflow_data:
+  prometheus_data:
+  grafana_data:

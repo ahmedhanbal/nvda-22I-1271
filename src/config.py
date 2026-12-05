@@ -99,7 +99,7 @@ class Settings:
 
         evidence_path = Path(os.getenv("EVIDENCE_PATH", "/evidence"))
         models_dir = Path(os.getenv("MODELS_DIR", "/models"))
-        mlflow_tracking_uri = os.getenv("MLFLOW_TRACKING_URI", "file:///mlflow/mlruns").strip()
+        mlflow_tracking_uri = os.getenv("MLFLOW_TRACKING_URI", "sqlite:////mlflow/mlflow.db").strip()
         slack_webhook_url = os.getenv("SLACK_WEBHOOK_URL", "").strip()
 
         return cls(

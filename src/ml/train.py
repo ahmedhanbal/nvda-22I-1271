@@ -168,13 +168,17 @@ def walk_forward_evaluate(
 
 
 def _read_dvc_revision(repo_root: Path | None = None) -> str:
-    root = repo_root or Path(os.getenv("APP_ROOT", "/app"))
-    dvc_file = root / "data" / "nvda.csv.dvc"
-    if dvc_file.exists():
-        for line in dvc_file.read_text(encoding="utf-8").splitlines():
-            line_s = line.strip()
-            if line_s.startswith("md5:"):
-                return line_s.split(":", 1)[1].strip()
+    candidates = []
+    if repo_root is not None:
+        candidates.append(repo_root)
+    candidates.extend([Path.cwd(), Path(__file__).resolve().parents[2], Path("/app")])
+    for root in candidates:
+        dvc_file = root / "data" / "nvda.csv.dvc"
+        if dvc_file.exists():
+            for line in dvc_file.read_text(encoding="utf-8").splitlines():
+                line_s = line.strip()
+                if line_s.startswith("md5:"):
+                    return line_s.split(":", 1)[1].strip()
     return "runtime-snapshot"
 
 
@@ -201,11 +205,13 @@ def _log_to_mlflow(
                     mlflow.log_artifact(str(ap))
             return str(run.info.run_id)
     except Exception as exc:  # noqa: BLE001
-        logger.warning("MLflow remote tracking failed (%s); falling back to local file store", exc)
+        logger.warning("MLflow remote tracking failed (%s); falling back to local SQLite store", exc)
         try:
+            import tempfile
             import mlflow
 
-            fallback_uri = "file:///tmp/mlruns_fallback"
+            db_path = Path(tempfile.gettempdir()) / "nvda_mlflow_fallback.db"
+            fallback_uri = f"sqlite:///{db_path.as_posix()}"
             mlflow.set_tracking_uri(fallback_uri)
             mlflow.set_experiment(experiment_name)
             with mlflow.start_run(run_name=run_name) as run:
