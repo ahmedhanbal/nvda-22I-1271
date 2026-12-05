@@ -28,7 +28,7 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt
+          pip install -r requirements.txt "pathspec<1.0"
 
       - name: Reproduce dataset from committed DVC store
         run: |
@@ -48,8 +48,15 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Set up Python for DVC checkout
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
       - name: Reproduce dataset for container build context
-        run: dvc pull
+        run: |
+          pip install "dvc==3.67.1"
+          dvc pull
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
