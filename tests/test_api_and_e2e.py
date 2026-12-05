@@ -152,19 +152,24 @@ def test_student_fastapi_endpoints_and_prometheus_metrics(tmp_path: Path) -> Non
                 "session_id": "sess-ui",
                 "poll_seconds": 3,
                 "bars_limit": 500,
+                "slack_webhook_url": "https://hooks.slack.com/services/TFAKE/BFAKE/SECRET",
             },
         )
         assert r_set.status_code == 200
         set_body = r_set.json()
         assert set_body["market_api_url"] == "https://mock-replay.local"
         assert set_body["session_id"] == "sess-ui"
+        assert set_body["slack_configured"] is True
         assert "tok-secret-xyz" not in json.dumps(set_body)
+        assert "BFAKE" not in json.dumps(set_body)
 
         r_cfg1 = client.get("/config/runtime")
         assert r_cfg1.status_code == 200
         assert r_cfg1.json()["data_mode"] == "replay"
         assert r_cfg1.json()["token_configured"] is True
+        assert r_cfg1.json()["slack_configured"] is True
         assert "tok-secret-xyz" not in r_cfg1.text
+        assert "BFAKE" not in r_cfg1.text
 
         r_stop = client.post("/config/stop")
         assert r_stop.status_code == 200

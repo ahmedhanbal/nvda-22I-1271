@@ -10,6 +10,7 @@ import uuid
 from pathlib import Path
 from typing import Any
 
+import httpx
 import pandas as pd
 
 from src.agent.client import APIResponse, MarketAPIClient
@@ -376,6 +377,9 @@ class OperationalAgent:
 
         if not vr.valid or vr.dataframe is None:
             NVDA_DATA_VALIDATION_FAILURES_TOTAL.inc()
+            self._notify_slack_async(
+                f"[NVDA {self.settings.roll_no}] Data validation failed on {event_id}: {vr.errors[:2]}"
+            )
             self._emit_event(
                 event_id=event_id,
                 action="VALIDATE",
@@ -510,6 +514,11 @@ class OperationalAgent:
             or (pending_trigger is not None)
         )
         if should_trigger_retrain:
+            if actionable_drift:
+                self._notify_slack_async(
+                    f"[NVDA {self.settings.roll_no}] Drift detected on {event_id} "
+                    f"(trigger={drift_report.triggered_by}); autonomous retrain initiated."
+                )
             trigger_ev_id = drift_evidence_id if actionable_drift else str(pending_trigger)
             self._trigger_retrain_async(
                 event_id=event_id,
@@ -981,6 +990,20 @@ class OperationalAgent:
             evidence_id=evidence_id,
         )
         NVDA_EVIDENCE_QUEUE_PENDING.set(self.state.count_pending_evidence())
+
+    def _notify_slack_async(self, text: str) -> None:
+        """Best-effort non-blocking Slack notification when runtime SLACK_WEBHOOK_URL is set."""
+        url = self.settings.slack_webhook_url
+        if not url or self.settings.data_mode != "replay":
+            return
+
+        def _send() -> None:
+            try:
+                httpx.post(url, json={"text": text}, timeout=5.0)
+            except Exception:  # noqa: BLE001
+                logger.warning("Runtime Slack notification failed (webhook redacted)")
+
+        threading.Thread(target=_send, name="nvda-slack-notify", daemon=True).start()
 
     def _update_matured_brier_metric(self) -> None:
         matured = self.state.get_matured_outcomes()

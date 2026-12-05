@@ -46,6 +46,7 @@ services:
       MLFLOW_TRACKING_URI: ${MLFLOW_TRACKING_URI:-http://mlflow:5000}
     ports:
       - "8000:8000"
+      - "8271:8000"
     volumes:
       - ./data:/data:ro
       - evidence_data:/evidence

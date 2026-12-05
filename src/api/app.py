@@ -23,12 +23,13 @@ logger = logging.getLogger(__name__)
 
 
 class ReplayConfigRequest(BaseModel):
-    roll_no: str = Field(..., min_length=1, max_length=64)
+    roll_no: str = Field(default="22I-1271", min_length=1, max_length=64)
     market_api_url: str = Field(..., min_length=1, max_length=512)
     market_api_token: str = Field(..., min_length=1, max_length=2048)
     session_id: str = Field(..., min_length=1, max_length=128)
     poll_seconds: float = Field(default=5.0, gt=0.0, le=300.0)
     bars_limit: int = Field(default=750, ge=1, le=1500)
+    slack_webhook_url: str = Field(default="", max_length=1024)
 
 
 def create_app(
@@ -159,6 +160,7 @@ def create_app(
             "poll_seconds": cfg.poll_seconds,
             "bars_limit": cfg.bars_limit,
             "token_configured": bool(cfg.market_api_token),
+            "slack_configured": bool(cfg.slack_webhook_url),
             "agent_running": running,
         }
 
@@ -184,15 +186,25 @@ def create_app(
             old_client: MarketAPIClient | None = getattr(app.state, "market_client", None)
             state: DurableStateStore = app.state.durable_state
 
+            slack_url = req.slack_webhook_url.strip() or old_cfg.slack_webhook_url
+            if slack_url and not (
+                slack_url.startswith("https://") or slack_url.startswith("http://")
+            ):
+                raise HTTPException(
+                    status_code=422,
+                    detail="slack_webhook_url must start with https:// or http://",
+                )
+
             new_cfg = dataclasses.replace(
                 old_cfg,
-                roll_no=req.roll_no.strip(),
+                roll_no=req.roll_no.strip() or old_cfg.roll_no,
                 data_mode="replay",
                 market_api_url=raw_url,
                 market_api_token=req.market_api_token.strip(),
                 session_id=req.session_id.strip(),
                 poll_seconds=float(req.poll_seconds),
                 bars_limit=int(req.bars_limit),
+                slack_webhook_url=slack_url,
             )
             try:
                 new_cfg.validate_for_mode()
@@ -226,6 +238,7 @@ def create_app(
                 "poll_seconds": new_cfg.poll_seconds,
                 "bars_limit": new_cfg.bars_limit,
                 "token_configured": True,
+                "slack_configured": bool(new_cfg.slack_webhook_url),
             }
 
     @app.post("/config/stop")
