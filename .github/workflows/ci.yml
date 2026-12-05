@@ -28,7 +28,7 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt "pathspec<1.0"
+          pip install -r requirements.txt "pathspec<1.0" "sqlalchemy<2.1"
 
       - name: Reproduce dataset from committed DVC store
         run: |

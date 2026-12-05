@@ -13,7 +13,7 @@ RUN apt-get update && \
 
 COPY requirements.txt /app/requirements.txt
 RUN pip install --upgrade pip && pip install -r /app/requirements.txt
-RUN pip install "pathspec<1.0"
+RUN pip install "pathspec<1.0" "sqlalchemy<2.1"
 
 COPY . /app
 
