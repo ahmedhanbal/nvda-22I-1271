@@ -5,6 +5,7 @@
 *.pem
 *.key
 *secret*
+!k8s/secret.example.yaml
 
 # Python
 __pycache__/
