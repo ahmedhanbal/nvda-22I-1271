@@ -5,6 +5,7 @@ Self-operating MLOps service delivering daily calibrated next-session direction 
 - **Roll Number:** `22I-1271`
 - **Repository:** `https://github.com/ahmedhanbal/nvda-22I-1271`
 - **Container Registry Image:** `ghcr.io/ahmedhanbal/nvda-22i-1271`
+- **Live Deployed Service (Railway):** `https://nvda-22i-1271-production.up.railway.app/`
 
 ---
 
@@ -78,8 +79,8 @@ docker compose up --build -d
 ```
 The replay Operational AI Agent starts automatically on container boot, polls `/v1/session`, validates `/v1/bars`, submits idempotent decisions to `/v1/predictions`, autonomously retrains/promotes or rejects candidates on drift, and flushes operational evidence to `/v1/agent-events` through `evidence_deadline_utc`.
 
-### 2.3 Alternative to `.env`: Web Control Panel (`http://localhost:8000/` or `http://localhost:8271/`)
-Host port **`8000`** is preserved per the integration contract, and roll-number port **`8271`** is additionally mapped to the same service in `compose.yaml`. If started in `offline` mode (without replay credentials in `.env`), open **`http://localhost:8000/`** (or **`http://localhost:8271/`**) to enter `MARKET_API_URL`, `MARKET_API_TOKEN`, `SESSION_ID`, and optional `SLACK_WEBHOOK_URL` (`ROLL_NO` pre-filled as `22I-1271`) and click **Start Replay Agent** (`POST /config/replay`). Secrets remain in process memory only and frozen drift/quality-gate thresholds remain immutable.
+### 2.3 Alternative to `.env`: Web Control Panel (`http://localhost:8000/`, `http://localhost:8271/`, or Live Railway URL)
+Host port **`8000`** is preserved per the integration contract, roll-number port **`8271`** is additionally mapped in `compose.yaml`, and a live hosted instance is available at **`https://nvda-22i-1271-production.up.railway.app/`**. If started in `offline` mode (without replay credentials in `.env`), open the Web Control Panel to enter `MARKET_API_URL`, `MARKET_API_TOKEN`, `SESSION_ID`, `POLL_SECONDS` (default `5`), `BARS_LIMIT` (default `750`), and optional `SLACK_WEBHOOK_URL` (`ROLL_NO` pre-filled as `22I-1271`) and click **Start Replay Agent** (`POST /config/replay`). Secrets remain in process memory only and frozen drift/quality-gate thresholds remain immutable.
 
 ---
 
