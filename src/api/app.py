@@ -5,6 +5,7 @@ import dataclasses
 import logging
 import threading
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, HTTPException, Response
@@ -56,15 +57,20 @@ def create_app(
         agent = OperationalAgent(settings=initial_cfg, state=state, client=client)
 
         # Ensure a trained versioned model is loaded on fresh deployment
-        if agent.active_model is None and initial_cfg.dataset_path.exists():
+        bootstrap_csv = initial_cfg.dataset_path
+        if not bootstrap_csv.exists():
+            alt_csv = Path("/app/data/nvda.csv")
+            if alt_csv.exists():
+                bootstrap_csv = alt_csv
+        if agent.active_model is None and bootstrap_csv.exists():
             logger.info(
                 "No active model found in %s; training initial model from %s",
                 initial_cfg.models_dir,
-                initial_cfg.dataset_path,
+                bootstrap_csv,
             )
             try:
                 train_from_csv(
-                    csv_path=initial_cfg.dataset_path,
+                    csv_path=bootstrap_csv,
                     models_dir=initial_cfg.models_dir,
                     mlflow_tracking_uri=initial_cfg.mlflow_tracking_uri,
                     trigger_reason="startup_bootstrap",

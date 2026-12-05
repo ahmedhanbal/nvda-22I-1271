@@ -17,7 +17,9 @@ RUN pip install "pathspec<1.0" "sqlalchemy<2.1"
 
 COPY . /app
 
-RUN mkdir -p /data /evidence /models /mlflow
+RUN mkdir -p /data /evidence /models /mlflow /app/data && \
+    ( [ -f /app/data/nvda.csv ] || dvc pull || cp -f /app/dvc_store/files/md5/42/b763422347afac23e5491c4f9b03a7 /app/data/nvda.csv ) && \
+    cp -f /app/data/nvda.csv /data/nvda.csv
 
 EXPOSE 8000
 
