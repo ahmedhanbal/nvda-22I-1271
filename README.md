@@ -116,12 +116,28 @@ The replay Operational AI Agent starts automatically on container boot, polls `/
 - [evidence/promotion_and_rejection_proof.json](evidence/promotion_and_rejection_proof.json) — Verified promotion, candidate rejection, and rollback lineage
 - [evidence/replay_sim/](evidence/replay_sim/) — Verified mock replay `predictions.jsonl`, `agent_events.jsonl`, `agent_receipts.jsonl`
 - [evidence/slack_alert_evidence.md](evidence/slack_alert_evidence.md) — Redacted Alertmanager-to-Slack alert delivery verification
+- [evidence/k8s_evidence.md](evidence/k8s_evidence.md) — Kubernetes (Kind) deployment, health probes, and live scaling (`1 -> 3 -> 2`) proof
 - [prompts.jsonl](prompts.jsonl) — Structured AI prompt, verification, and reflection log
 - [submission.json](submission.json) — Submission manifest
 
 ---
 
-## 6. Commercial & Analytical Limitations
+## 6. Kubernetes Deployment & Scaling (Optional Bonus)
+
+Kubernetes manifests live under [k8s/](k8s/) with **Startup (`/health`)**, **Readiness (`/ready`)**, and **Liveness (`/health`)** probes, `NodePort` Service, and an `HorizontalPodAutoscaler` (`minReplicas: 1`, `maxReplicas: 4`):
+
+```bash
+kubectl apply -f k8s/namespace.yaml -f k8s/configmap.yaml -f k8s/deployment.yaml -f k8s/service.yaml -f k8s/hpa.yaml
+kubectl -n nvda-22i-1271 rollout status deployment/nvda-api
+kubectl -n nvda-22i-1271 scale deployment/nvda-api --replicas=3
+kubectl -n nvda-22i-1271 get pods,svc,endpoints,hpa -o wide
+```
+
+Full verified Kind cluster probe and scaling outputs are archived in [evidence/k8s_evidence.md](evidence/k8s_evidence.md).
+
+---
+
+## 7. Commercial & Analytical Limitations
 
 1. **Inherent Market Uncertainty:** Daily single-stock close-to-close direction is high-noise and non-stationary. Probabilities are regularized and calibrated toward the causal base rate to minimize Brier loss rather than claiming high certainty.
 2. **Data Availability & Scope:** Signals rely exclusively on split/dividend-adjusted daily OHLCV bars for NVDA. Earnings releases, macro announcements, order-book liquidity, and intraday news are outside the model's information set.

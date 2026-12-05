@@ -1,0 +1,76 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nvda-api
+  namespace: nvda-22i-1271
+  labels:
+    app: nvda-api
+    student.roll-no: 22I-1271
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: nvda-api
+  template:
+    metadata:
+      labels:
+        app: nvda-api
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/path: "/metrics"
+        prometheus.io/port: "8000"
+    spec:
+      containers:
+        - name: api
+          image: ghcr.io/ahmedhanbal/nvda-22i-1271:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8000
+          envFrom:
+            - configMapRef:
+                name: nvda-config
+            - secretRef:
+                name: nvda-secrets
+                optional: true
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "512Mi"
+            limits:
+              cpu: "1000m"
+              memory: "1Gi"
+          startupProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 24
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 6
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 15
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 3
+          volumeMounts:
+            - name: evidence
+              mountPath: /evidence
+            - name: models
+              mountPath: /models
+      volumes:
+        - name: evidence
+          emptyDir: {}
+        - name: models
+          emptyDir: {}

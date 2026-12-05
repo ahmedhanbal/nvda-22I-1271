@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: nvda-config
+  namespace: nvda-22i-1271
+data:
+  ROLL_NO: "22I-1271"
+  DATA_MODE: "offline"
+  DATASET_PATH: "/app/data/nvda.csv"
+  MARKET_API_URL: ""
+  SESSION_ID: ""
+  POLL_SECONDS: "5"
+  BARS_LIMIT: "750"
+  EVIDENCE_PATH: "/evidence"
+  MODELS_DIR: "/models"
+  MLFLOW_TRACKING_URI: "sqlite:////evidence/mlflow.db"
