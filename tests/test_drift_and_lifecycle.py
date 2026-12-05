@@ -70,16 +70,21 @@ def test_drift_detector_flags_volatility_regime_shift_and_matured_bias(tmp_path:
     rep_shock = evaluate_drift(shocked_df, loaded.reference_stats)
     assert rep_shock.evaluated is True
     assert rep_shock.drift_detected is True
+    assert rep_shock.drift_type == "DATA_DRIFT"
     details = rep_shock.to_details()
+    assert details["drift_type"] == "DATA_DRIFT"
     assert details["triggered_by"] is not None
     assert details["statistic"] >= details["threshold"]
+    assert "DATA_DRIFT" in rep_shock.format_concise_summary()
 
     # 5. Matured prediction bias (20 consistently wrong predictions >= 2 SE) MUST trigger drift
     bad_matured = [(0.85, 0) for _ in range(20)]
     rep_bias = evaluate_drift(clean_df, loaded.reference_stats, matured_outcomes=bad_matured)
     assert rep_bias.drift_detected is True
+    assert rep_bias.drift_type == "CONCEPT_BIAS_DRIFT"
     assert rep_bias.matured_brier is not None and rep_bias.matured_brier > 0.275
     bias_details = rep_bias.to_details()
+    assert bias_details["drift_type"] == "CONCEPT_BIAS_DRIFT"
     assert bias_details["triggered_by"] in {"matured_brier_degradation", "calibration_bias_shift"}
     assert bias_details["statistic"] >= bias_details["threshold"]
 

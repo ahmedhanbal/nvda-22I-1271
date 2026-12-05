@@ -378,7 +378,8 @@ class OperationalAgent:
         if not vr.valid or vr.dataframe is None:
             NVDA_DATA_VALIDATION_FAILURES_TOTAL.inc()
             self._notify_slack_async(
-                f"[NVDA {self.settings.roll_no}] Data validation failed on {event_id}: {vr.errors[:2]}"
+                f"[NVDA {self.settings.roll_no}] DATA VALIDATION FAILED | session={self.settings.session_id} event={event_id} as_of={as_of}\n"
+                f"Action: ABSTAINED (INVALID_DATA) | Cause: {vr.errors[0] if vr.errors else 'malformed OHLCV'}"
             )
             self._emit_event(
                 event_id=event_id,
@@ -486,40 +487,54 @@ class OperationalAgent:
         # Track events elapsed since last promotion for cooldown gating
         events_since_promo = int(self.state.get_kv("events_since_promotion", 999) or 0) + 1
         self.state.set_kv("events_since_promotion", events_since_promo)
+        in_cooldown = (events_since_promo <= FROZEN_POLICY.retrain_cooldown_events) and (not drift_report.severe)
+        effective_actionable = actionable_drift and (not in_cooldown)
 
-        NVDA_DRIFT_DETECTED.set(1 if actionable_drift else 0)
+        NVDA_DRIFT_DETECTED.set(1 if effective_actionable else 0)
         NVDA_DRIFT_MAX_PSI.set(drift_report.max_psi)
         NVDA_DRIFT_VOL_RATIO.set(drift_report.vol_ratio)
-        self.state.set_kv("drift_detected", actionable_drift)
+        self.state.set_kv("drift_detected", effective_actionable)
 
         drift_evidence_id = f"{event_id}-drift-01"
         drift_details = drift_report.to_details()
         drift_details["moderate_drift_streak"] = new_streak
         drift_details["events_since_promotion"] = events_since_promo
+        drift_details["summary"] = drift_report.format_concise_summary()
+
+        if effective_actionable:
+            drift_outcome = "DETECTED"
+        elif actionable_drift and in_cooldown:
+            drift_outcome = "COOLDOWN_SUPPRESSED"
+        elif drift_report.moderate_warning:
+            drift_outcome = "WARNING"
+        else:
+            drift_outcome = "OK"
+
         self._emit_event(
             event_id=event_id,
             action="DRIFT_CHECK",
-            outcome="DETECTED" if actionable_drift else ("WARNING" if drift_report.moderate_warning else "OK"),
+            outcome=drift_outcome,
             details=drift_details,
             enqueue_central=True,
             evidence_id=drift_evidence_id,
         )
 
-        # Tool 4: Mandatory autonomous retraining trigger on actionable drift (respecting cooldown unless severe)
+        # Tool 4: Mandatory autonomous retraining trigger on every new actionable drift alert
         pending_trigger = self.state.get_kv("pending_retrain_trigger", None)
         last_retrain_data_sha = self.state.get_kv("last_retrain_data_sha", None)
-        in_cooldown = (events_since_promo <= FROZEN_POLICY.retrain_cooldown_events) and (not drift_report.severe)
         should_trigger_retrain = (
-            (actionable_drift and (not in_cooldown) and vr.data_sha256 != last_retrain_data_sha)
+            (effective_actionable and vr.data_sha256 != last_retrain_data_sha)
             or (pending_trigger is not None)
         )
         if should_trigger_retrain:
-            if actionable_drift:
+            if effective_actionable:
+                cur_mv = model.model_version if model else "none"
                 self._notify_slack_async(
-                    f"[NVDA {self.settings.roll_no}] Drift detected on {event_id} "
-                    f"(trigger={drift_report.triggered_by}); autonomous retrain initiated."
+                    f"[NVDA {self.settings.roll_no}] DRIFT DETECTED ({drift_report.drift_type}) | "
+                    f"session={self.settings.session_id} event={event_id} as_of={as_of}\n"
+                    f"{drift_report.format_concise_summary()} | Model={cur_mv} -> Retrain initiated"
                 )
-            trigger_ev_id = drift_evidence_id if actionable_drift else str(pending_trigger)
+            trigger_ev_id = drift_evidence_id if effective_actionable else str(pending_trigger)
             self._trigger_retrain_async(
                 event_id=event_id,
                 trigger_evidence_id=trigger_ev_id,
@@ -535,7 +550,7 @@ class OperationalAgent:
             target_date=next_session,
             effective_df=effective_df,
             received_data_sha256=vr.data_sha256,
-            drift_detected=actionable_drift,
+            drift_detected=effective_actionable,
         )
         self.state.persist_pending_prediction(payload)
         accepted = self._submit_persisted_envelope(payload, deadline_utc=deadline_utc)
@@ -900,6 +915,10 @@ class OperationalAgent:
                     enqueue_central=True,
                     evidence_id=f"{event_id}-promote-{run_tag}",
                 )
+                self._notify_slack_async(
+                    f"[NVDA {self.settings.roll_no}] MODEL PROMOTED | {old_version} -> {outcome.model_version} "
+                    f"(Brier={outcome.validation_metrics.get('brier_score')}, trained_through={outcome.trained_through})"
+                )
             else:
                 NVDA_MODEL_RETRAINS_TOTAL.labels(outcome="rejected").inc()
                 self._emit_event(
@@ -917,6 +936,10 @@ class OperationalAgent:
                     },
                     enqueue_central=True,
                     evidence_id=f"{event_id}-reject-{run_tag}",
+                )
+                self._notify_slack_async(
+                    f"[NVDA {self.settings.roll_no}] CANDIDATE REJECTED | {outcome.model_version} failed gate "
+                    f"(incumbent {old_version} retained) | {gate.reasons[0] if gate.reasons else ''}"
                 )
         except Exception as exc:  # noqa: BLE001
             logger.exception("Background retraining failed: %s", exc)

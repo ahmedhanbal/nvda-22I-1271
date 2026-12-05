@@ -29,6 +29,7 @@ class DriftReport:
     drift_detected: bool
     evaluated: bool = True
     status_reason: str = "ok"
+    drift_type: str = "NONE"
     moderate_warning: bool = False
     severe: bool = False
     signal_count: int = 0
@@ -60,6 +61,8 @@ class DriftReport:
             "evaluated": self.evaluated,
             "status_reason": self.status_reason,
             "drift_detected": self.drift_detected,
+            "drift_type": self.drift_type,
+            "severity": "SEVERE" if self.severe else ("MODERATE" if self.signal_count > 0 else "NONE"),
             "moderate_warning": self.moderate_warning,
             "severe": self.severe,
             "signal_count": self.signal_count,
@@ -79,6 +82,25 @@ class DriftReport:
             "window": self.window,
             "thresholds": self.thresholds,
         }
+
+    def format_concise_summary(self) -> str:
+        """One-line human-readable drift summary for alerts and traces."""
+        sev = "SEVERE" if self.severe else ("MODERATE" if self.signal_count > 0 else "NONE")
+        trig = (
+            f"{self.triggered_by} ({self.triggered_statistic:.3f} vs {self.triggered_threshold:.3f})"
+            if self.triggered_by and self.triggered_statistic is not None and self.triggered_threshold is not None
+            else "none"
+        )
+        parts = [
+            f"PSI={self.max_psi:.2f}",
+            f"VolRatio={self.vol_ratio:.2f}x",
+            f"RetZ={self.return_z:.2f}",
+        ]
+        if self.matured_brier is not None:
+            parts.append(f"Brier={self.matured_brier:.3f} (n={self.matured_count})")
+        if self.calibration_bias is not None:
+            parts.append(f"CalBias={self.calibration_bias:.3f}")
+        return f"{self.drift_type} | {sev} | Trigger: {trig} | " + ", ".join(parts)
 
 
 def _compute_psi(values: np.ndarray, edges: list[float], expected_props: list[float]) -> float:
@@ -296,6 +318,19 @@ def evaluate_drift(
     drift_detected = any_severe or (signal_count >= 2)
     moderate_warning = (not drift_detected) and (signal_count == 1)
 
+    data_signal_names = {"feature_psi_drift", "volatility_spike", "volatility_collapse", "return_mean_shift"}
+    concept_signal_names = {"matured_brier_degradation", "calibration_bias_shift"}
+    has_data = any(s.name in data_signal_names for s in signals)
+    has_concept = any(s.name in concept_signal_names for s in signals)
+    if has_data and has_concept:
+        drift_type = "DATA_AND_CONCEPT_DRIFT"
+    elif has_concept:
+        drift_type = "CONCEPT_BIAS_DRIFT"
+    elif has_data:
+        drift_type = "DATA_DRIFT"
+    else:
+        drift_type = "NONE"
+
     primary: DriftSignal | None = None
     if signals:
         # Prioritize severe signals first so evidence statistic/threshold matches primary cause
@@ -306,6 +341,7 @@ def evaluate_drift(
         drift_detected=drift_detected,
         evaluated=True,
         status_reason="drift_detected" if drift_detected else ("moderate_warning" if moderate_warning else "ok"),
+        drift_type=drift_type,
         moderate_warning=moderate_warning,
         severe=any_severe,
         signal_count=signal_count,
