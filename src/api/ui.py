@@ -52,6 +52,7 @@ CONTROL_PANEL_HTML = """<!DOCTYPE html>
     }
     input[readonly] { opacity: 0.75; cursor: not-allowed; }
     input:focus { outline: none; border-color: var(--accent2); }
+    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     .actions { display: flex; gap: 10px; margin-top: 16px; flex-wrap: wrap; }
     button {
       padding: 9px 15px;
@@ -96,6 +97,17 @@ CONTROL_PANEL_HTML = """<!DOCTYPE html>
 
         <label for="session_id">SESSION_ID</label>
         <input id="session_id" name="session_id" required placeholder="Instructor session ID" />
+
+        <div class="row-2">
+          <div>
+            <label for="poll_seconds">POLL_SECONDS</label>
+            <input id="poll_seconds" name="poll_seconds" type="number" step="0.5" min="0.5" value="5" required />
+          </div>
+          <div>
+            <label for="bars_limit">BARS_LIMIT (1–1500)</label>
+            <input id="bars_limit" name="bars_limit" type="number" min="1" max="1500" value="750" required />
+          </div>
+        </div>
 
         <label for="slack_webhook_url">SLACK_WEBHOOK_URL (optional)</label>
         <input id="slack_webhook_url" name="slack_webhook_url" type="password" placeholder="https://hooks.slack.com/services/... (optional)" autocomplete="off" />
@@ -160,6 +172,8 @@ CONTROL_PANEL_HTML = """<!DOCTYPE html>
           document.getElementById("roll_no").value = cfg.roll_no || "22I-1271";
           document.getElementById("market_api_url").value = cfg.market_api_url || "";
           document.getElementById("session_id").value = cfg.session_id || "";
+          document.getElementById("poll_seconds").value = cfg.poll_seconds ?? 5;
+          document.getElementById("bars_limit").value = cfg.bars_limit ?? 750;
           hydrated = true;
         }
       } catch (e) {}
@@ -172,6 +186,8 @@ CONTROL_PANEL_HTML = """<!DOCTYPE html>
         market_api_url: document.getElementById("market_api_url").value.trim(),
         market_api_token: document.getElementById("market_api_token").value.trim(),
         session_id: document.getElementById("session_id").value.trim(),
+        poll_seconds: parseFloat(document.getElementById("poll_seconds").value),
+        bars_limit: parseInt(document.getElementById("bars_limit").value, 10),
         slack_webhook_url: document.getElementById("slack_webhook_url").value.trim(),
       };
       try {
