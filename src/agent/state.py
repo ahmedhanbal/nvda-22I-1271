@@ -1,12 +1,13 @@
 """Durable SQLite state store and append-only JSONL evidence writers."""
 from __future__ import annotations
 
+import contextlib
 import datetime as dt
 import json
 import sqlite3
 import threading
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterator
 
 
 def utc_now_iso() -> str:
@@ -29,12 +30,20 @@ class DurableStateStore:
         self._lock = threading.RLock()
         self._init_db()
 
-    def _connect(self) -> sqlite3.Connection:
+    @contextlib.contextmanager
+    def _connect(self) -> Iterator[sqlite3.Connection]:
         conn = sqlite3.connect(str(self.db_path), timeout=30.0, check_same_thread=False)
         conn.row_factory = sqlite3.Row
-        conn.execute("PRAGMA journal_mode=WAL;")
-        conn.execute("PRAGMA synchronous=NORMAL;")
-        return conn
+        try:
+            conn.execute("PRAGMA journal_mode=WAL;")
+            conn.execute("PRAGMA synchronous=NORMAL;")
+            yield conn
+            conn.commit()
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            conn.close()
 
     def _init_db(self) -> None:
         with self._lock, self._connect() as conn:
@@ -165,7 +174,7 @@ class DurableStateStore:
                 """,
                 (session_id, event_id, payload_json, now, now),
             )
-            self.set_kv("latest_prediction_payload", payload)
+            self._set_kv_conn(conn, "latest_prediction_payload", payload)
             return {
                 "session_id": session_id,
                 "event_id": event_id,
@@ -221,9 +230,9 @@ class DurableStateStore:
                 "error": error,
             }
             self._append_jsonl(self.predictions_jsonl, log_record)
-            self.set_kv("latest_prediction_payload", payload)
+            self._set_kv_conn(conn, "latest_prediction_payload", payload)
             if receipt and receipt.get("receipt_id"):
-                self.set_kv("last_receipt_id", str(receipt["receipt_id"]))
+                self._set_kv_conn(conn, "last_receipt_id", str(receipt["receipt_id"]))
             return attempt_no
 
     # ---------- Delayed-label settlement ----------
@@ -389,6 +398,7 @@ class DurableStateStore:
         mark_done: bool,
     ) -> None:
         now = utc_now_iso()
+        receipt_str = json.dumps(receipt, ensure_ascii=False) if receipt is not None else None
         with self._lock, self._connect() as conn:
             conn.execute(
                 """
@@ -401,8 +411,8 @@ class DurableStateStore:
                 """,
                 (
                     1 if mark_done else 0,
-                    receipt,
-                    json.dumps(receipt, ensure_ascii=False) if receipt is not None else None,
+                    receipt_str,
+                    receipt_str,
                     error,
                     session_id,
                     evidence_id,
@@ -419,15 +429,19 @@ class DurableStateStore:
 
     # ---------- Key-value state ----------
 
+    @staticmethod
+    def _set_kv_conn(conn: sqlite3.Connection, key: str, value: Any) -> None:
+        conn.execute(
+            """
+            INSERT INTO kv_state (key, value_json) VALUES (?, ?)
+            ON CONFLICT(key) DO UPDATE SET value_json=excluded.value_json
+            """,
+            (key, json.dumps(value, ensure_ascii=False)),
+        )
+
     def set_kv(self, key: str, value: Any) -> None:
         with self._lock, self._connect() as conn:
-            conn.execute(
-                """
-                INSERT INTO kv_state (key, value_json) VALUES (?, ?)
-                ON CONFLICT(key) DO UPDATE SET value_json=excluded.value_json
-                """,
-                (key, json.dumps(value, ensure_ascii=False)),
-            )
+            self._set_kv_conn(conn, key, value)
 
     def get_kv(self, key: str, default: Any = None) -> Any:
         with self._lock, self._connect() as conn:

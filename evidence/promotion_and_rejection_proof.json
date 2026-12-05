@@ -1,0 +1,90 @@
+{
+  "initial_run_v1": {
+    "model_version": "nvda-v1",
+    "model_sha256": "37ccd2c67df6ff310ebb16187c66d2c9bc762d05038e1f356ae8bd0627854cbe",
+    "trained_through": "2016-12-30",
+    "dvc_revision": "fff034de8dd6e988811681b7c199d596",
+    "mlflow_run_id": "c2c12d291a564a28b6b3691d8f197d66",
+    "validation_metrics": {
+      "brier_score": 0.249646,
+      "baseline_brier_score": 0.250647,
+      "brier_skill": 0.003994,
+      "raw_accuracy": 0.517958,
+      "balanced_accuracy": 0.491894,
+      "log_loss": 0.692465,
+      "coverage": 1.0,
+      "n_val_samples": 529,
+      "prob_mean": 0.523247,
+      "prob_std": 0.034536
+    },
+    "promoted": true
+  },
+  "subsequent_run_v2": {
+    "model_version": "nvda-v2",
+    "model_sha256": "f23b5d761739e1cbc0076ca479a9ae882f4a2da83ed73270dadf8354b9a7eeb7",
+    "trained_through": "2018-02-07",
+    "dvc_revision": "42b763422347afac23e5491c4f9b03a7",
+    "mlflow_run_id": "af9d21e77f934f6784b5146483983220",
+    "validation_metrics": {
+      "brier_score": 0.248153,
+      "baseline_brier_score": 0.250394,
+      "brier_skill": 0.008951,
+      "raw_accuracy": 0.527166,
+      "balanced_accuracy": 0.484993,
+      "log_loss": 0.68945,
+      "coverage": 1.0,
+      "n_val_samples": 681,
+      "prob_mean": 0.538674,
+      "prob_std": 0.044821
+    },
+    "promoted": true,
+    "previous_version": "nvda-v1"
+  },
+  "candidate_rejection_proof": {
+    "gate_decision": {
+      "passed": false,
+      "reasons": [
+        "degenerate probability spread: std=0.000000 < 0.002",
+        "candidate walk-forward Brier 0.29500 exceeds ceiling 0.25500",
+        "candidate Brier 0.29500 regresses beyond incumbent 0.24815 (max allowed 0.25315)"
+      ],
+      "candidate_metrics": {
+        "brier_score": 0.295,
+        "n_val_samples": 120
+      },
+      "incumbent_metrics": {
+        "brier_score": 0.248153,
+        "baseline_brier_score": 0.250394,
+        "brier_skill": 0.008951,
+        "raw_accuracy": 0.527166,
+        "balanced_accuracy": 0.484993,
+        "log_loss": 0.68945,
+        "coverage": 1.0,
+        "n_val_samples": 681,
+        "prob_mean": 0.538674,
+        "prob_std": 0.044821
+      },
+      "criteria": {
+        "min_validation_transitions": 40,
+        "gate_max_brier": 0.255,
+        "gate_max_regression_vs_incumbent": 0.005,
+        "gate_min_prob_std": 0.002,
+        "gate_min_prob_mean": 0.02,
+        "gate_max_prob_mean": 0.98,
+        "trigger_reason": "simulated_degraded_candidate"
+      }
+    },
+    "active_model_retained": "nvda-v2"
+  },
+  "rollback_proof": {
+    "rolled_back_to": "nvda-v1",
+    "previous_version": "nvda-v2"
+  },
+  "mock_replay_summary": {
+    "session_id": "sim-local-01",
+    "predictions_accepted": 5,
+    "agent_events_accepted": 22,
+    "final_serving_model_in_replay": "nvda-v5",
+    "matured_outcomes_settled": 4
+  }
+}

@@ -76,5 +76,9 @@
 | Docker/GHCR rejects uppercase repository name (`nvda-22I-1271`) | CI workflow lowercases `GITHUB_REPOSITORY` before tagging `ghcr.io/ahmedhanbal/nvda-22i-1271` |
 
 ## 10. Debugging & Verification Log
-*(Updated incrementally during development and testing.)*
-- **2026-12-05:** Caught GHCR uppercase tag incompatibility (`nvda-22I-1271` -> must lowercase to `nvda-22i-1271` in Docker image reference) while reviewing course CD notes.
+- **2026-12-05 (CI/GHCR):** Caught GHCR uppercase tag incompatibility (`nvda-22I-1271` -> must lowercase to `nvda-22i-1271` in Docker image reference) while reviewing course CD notes; added explicit lowercase normalization in `.github/workflows/ci.yml`.
+- **2026-12-05 (MLflow backend):** Initial benchmark under MLflow 3.x rejected `file:///` tracking store; switched default/fallback tracking URI to `sqlite:///` so both Docker (MLflow 2.19) and host Python (MLflow 3.x) log runs and artifacts reliably.
+- **2026-12-05 (DVC revision lookup):** `_read_dvc_revision()` initially only checked `/app/data/nvda.csv.dvc`; expanded search order (`Path.cwd()`, repo root, `/app`) so DVC MD5 hashes are recorded identically inside and outside Docker.
+- **2026-12-05 (Windows -> Linux entrypoint LF):** Enforced LF line endings via `.gitattributes` on `monitoring/alertmanager-entrypoint.sh` so `/bin/sh` executes cleanly inside `prom/alertmanager` on Windows hosts.
+- **2026-12-05 (SQLite persistence concurrency):** First `pytest` run caught two SQLite bugs in `src/agent/state.py`: (1) nested `self.set_kv()` opening a second connection inside an open write transaction caused a database lock on Windows; (2) `record_evidence_attempt` passed a raw `dict` instead of serialized JSON string into `CASE WHEN ? IS NOT NULL`. Fixed via shared-connection `_set_kv_conn`, explicit connection closing context manager, and serialized `receipt_str`; all 16/16 `pytest` cases then passed cleanly.
+

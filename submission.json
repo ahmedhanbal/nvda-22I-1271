@@ -1,0 +1,13 @@
+{
+  "roll_no": "22I-1271",
+  "repo_url": "https://github.com/ahmedhanbal/nvda-22I-1271",
+  "plan_path": "PLAN.md",
+  "compose_path": "compose.yaml",
+  "test_command": "docker compose run --rm --no-deps -e DATA_MODE=offline api pytest -v",
+  "train_command": "docker compose run --rm api python -m src.cli train --reason make_train",
+  "evidence_path": "evidence",
+  "prompt_log_path": "prompts.jsonl",
+  "model_manifest_path": "evidence/model_manifest.json",
+  "ci_workflow_path": ".github/workflows/ci.yml",
+  "challenge_path": "challenge.md"
+}
