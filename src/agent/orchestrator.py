@@ -451,7 +451,7 @@ class OperationalAgent:
         self.state.settle_matured_forecasts(effective_bars)
         self._update_matured_brier_metric()
 
-        # Tool 3: DRIFT_CHECK
+        # Tool 3: DRIFT_CHECK (with multi-event persistence for single moderate warnings & post-promotion cooldown)
         model = self.active_model
         matured = self.state.get_matured_outcomes()
         drift_report: DriftReport = evaluate_drift(
@@ -459,30 +459,58 @@ class OperationalAgent:
             reference_stats=model.reference_stats if model else {},
             matured_outcomes=matured,
         )
-        NVDA_DRIFT_DETECTED.set(1 if drift_report.drift_detected else 0)
+
+        # Persistence tracking: 2 consecutive moderate warnings escalate to actionable drift
+        prev_streak = int(self.state.get_kv("moderate_drift_streak", 0) or 0)
+        if drift_report.drift_detected:
+            new_streak = prev_streak + 1
+            actionable_drift = True
+        elif drift_report.moderate_warning:
+            new_streak = prev_streak + 1
+            actionable_drift = new_streak >= FROZEN_POLICY.drift_persistence_events
+            if actionable_drift:
+                drift_report.drift_detected = True
+                drift_report.status_reason = "persistent_moderate_drift"
+                drift_report.reasons.append(
+                    f"persistence_escalated:streak={new_streak}>={FROZEN_POLICY.drift_persistence_events}"
+                )
+        else:
+            new_streak = 0
+            actionable_drift = False
+        self.state.set_kv("moderate_drift_streak", new_streak)
+
+        # Track events elapsed since last promotion for cooldown gating
+        events_since_promo = int(self.state.get_kv("events_since_promotion", 999) or 0) + 1
+        self.state.set_kv("events_since_promotion", events_since_promo)
+
+        NVDA_DRIFT_DETECTED.set(1 if actionable_drift else 0)
         NVDA_DRIFT_MAX_PSI.set(drift_report.max_psi)
         NVDA_DRIFT_VOL_RATIO.set(drift_report.vol_ratio)
-        self.state.set_kv("drift_detected", drift_report.drift_detected)
+        self.state.set_kv("drift_detected", actionable_drift)
 
         drift_evidence_id = f"{event_id}-drift-01"
+        drift_details = drift_report.to_details()
+        drift_details["moderate_drift_streak"] = new_streak
+        drift_details["events_since_promotion"] = events_since_promo
         self._emit_event(
             event_id=event_id,
             action="DRIFT_CHECK",
-            outcome="DETECTED" if drift_report.drift_detected else "OK",
-            details=drift_report.to_details(),
+            outcome="DETECTED" if actionable_drift else ("WARNING" if drift_report.moderate_warning else "OK"),
+            details=drift_details,
             enqueue_central=True,
             evidence_id=drift_evidence_id,
         )
 
-        # Tool 4: Mandatory autonomous retraining trigger on actionable drift (non-blocking!)
+        # Tool 4: Mandatory autonomous retraining trigger on actionable drift (respecting cooldown unless severe)
         pending_trigger = self.state.get_kv("pending_retrain_trigger", None)
         last_retrain_data_sha = self.state.get_kv("last_retrain_data_sha", None)
+        in_cooldown = (events_since_promo <= FROZEN_POLICY.retrain_cooldown_events) and (not drift_report.severe)
         should_trigger_retrain = (
-            (drift_report.drift_detected and vr.data_sha256 != last_retrain_data_sha)
+            (actionable_drift and (not in_cooldown) and vr.data_sha256 != last_retrain_data_sha)
             or (pending_trigger is not None)
         )
         if should_trigger_retrain:
-            trigger_ev_id = drift_evidence_id if drift_report.drift_detected else str(pending_trigger)
+            trigger_ev_id = drift_evidence_id if actionable_drift else str(pending_trigger)
             self._trigger_retrain_async(
                 event_id=event_id,
                 trigger_evidence_id=trigger_ev_id,
@@ -498,7 +526,7 @@ class OperationalAgent:
             target_date=next_session,
             effective_df=effective_df,
             received_data_sha256=vr.data_sha256,
-            drift_detected=drift_report.drift_detected,
+            drift_detected=actionable_drift,
         )
         self.state.persist_pending_prediction(payload)
         accepted = self._submit_persisted_envelope(payload, deadline_utc=deadline_utc)
@@ -841,6 +869,8 @@ class OperationalAgent:
 
             if outcome.promoted:
                 reloaded = self.reload_active_model()
+                self.state.set_kv("events_since_promotion", 0)
+                self.state.set_kv("moderate_drift_streak", 0)
                 NVDA_MODEL_RETRAINS_TOTAL.labels(outcome="promoted").inc()
                 self._emit_event(
                     event_id=event_id,

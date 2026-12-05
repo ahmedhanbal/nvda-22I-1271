@@ -4,7 +4,7 @@
     "model_sha256": "37ccd2c67df6ff310ebb16187c66d2c9bc762d05038e1f356ae8bd0627854cbe",
     "trained_through": "2016-12-30",
     "dvc_revision": "fff034de8dd6e988811681b7c199d596",
-    "mlflow_run_id": "c2c12d291a564a28b6b3691d8f197d66",
+    "mlflow_run_id": "9b6be7ad7f464d4e96d169e5e787ca84",
     "validation_metrics": {
       "brier_score": 0.249646,
       "baseline_brier_score": 0.250647,
@@ -24,7 +24,7 @@
     "model_sha256": "f23b5d761739e1cbc0076ca479a9ae882f4a2da83ed73270dadf8354b9a7eeb7",
     "trained_through": "2018-02-07",
     "dvc_revision": "42b763422347afac23e5491c4f9b03a7",
-    "mlflow_run_id": "af9d21e77f934f6784b5146483983220",
+    "mlflow_run_id": "0bd5c1ab9b6746b0ba38823e11022e64",
     "validation_metrics": {
       "brier_score": 0.248153,
       "baseline_brier_score": 0.250394,
@@ -83,8 +83,8 @@
   "mock_replay_summary": {
     "session_id": "sim-local-01",
     "predictions_accepted": 5,
-    "agent_events_accepted": 22,
-    "final_serving_model_in_replay": "nvda-v5",
+    "agent_events_accepted": 10,
+    "final_serving_model_in_replay": "nvda-v2",
     "matured_outcomes_settled": 4
   }
 }

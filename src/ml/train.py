@@ -30,7 +30,7 @@ from src.ml.registry import (
 
 logger = logging.getLogger(__name__)
 
-DRIFT_REFERENCE_FEATURES = ("ret_1d", "vol_20d", "vol_log_z20", "hl_range")
+DRIFT_REFERENCE_FEATURES = ("ret_1d", "vol_log_z20", "hl_range")
 
 
 @dataclass
@@ -49,21 +49,22 @@ class TrainingOutcome:
     previous_version: str | None
 
 
-def compute_reference_stats(X: pd.DataFrame) -> dict[str, Any]:
+def compute_reference_stats(X: pd.DataFrame, ref_brier: float = 0.25) -> dict[str, Any]:
     """Capture training distribution summary for leak-free PSI & regime drift checks."""
+    n_bins = FROZEN_POLICY.drift_psi_bins
+    alpha = FROZEN_POLICY.drift_psi_laplace_alpha
     psi_bins: dict[str, dict[str, list[float]]] = {}
     for col in DRIFT_REFERENCE_FEATURES:
         vals = X[col].astype(float).to_numpy()
-        quantiles = np.linspace(0.0, 1.0, 11)
-        edges = np.quantile(vals, quantiles)
-        edges = np.unique(edges)
+        quantiles = np.linspace(0.0, 1.0, n_bins + 1)
+        edges = np.unique(np.quantile(vals, quantiles))
         if len(edges) < 3:
-            edges = np.array([float(np.min(vals)) - 1e-6, float(np.max(vals)) + 1e-6])
+            edges = np.array([-1e12, float(np.median(vals)), 1e12], dtype=float)
         else:
-            edges[0] = -1e9
-            edges[-1] = 1e9
-        counts, _ = np.histogram(vals, bins=edges)
-        props = (counts + 1e-6) / float(np.sum(counts) + 1e-6 * len(counts))
+            edges[0] = -1e12
+            edges[-1] = 1e12
+        counts, _ = np.histogram(np.clip(vals, edges[0], edges[-1]), bins=edges)
+        props = (counts + alpha) / float(np.sum(counts) + alpha * len(counts))
         psi_bins[col] = {
             "edges": [float(e) for e in edges],
             "expected_props": [float(p) for p in props],
@@ -77,6 +78,7 @@ def compute_reference_stats(X: pd.DataFrame) -> dict[str, Any]:
         "ref_std_ret_1d": float(np.std(ret_vals) + 1e-8),
         "ref_median_vol_20d": float(np.median(vol20_vals) + 1e-8),
         "ref_mean_vol_20d": float(np.mean(vol20_vals) + 1e-8),
+        "ref_brier_score": float(ref_brier),
         "n_train_rows": int(len(X)),
     }
 
@@ -268,7 +270,7 @@ def train_and_evaluate_bars(
     # Fit winning candidate on full supervised history (latest label date = trained_through <= as_of)
     final_model = CalibratedNVDAClassifier(spec=best_spec)
     final_model.fit(ds.X, ds.y)
-    ref_stats = compute_reference_stats(ds.X)
+    ref_stats = compute_reference_stats(ds.X, ref_brier=best_metrics["brier_score"])
 
     incumbent = load_active_model(models_dir)
     incumbent_metrics = incumbent.metadata.get("validation_metrics") if incumbent else None

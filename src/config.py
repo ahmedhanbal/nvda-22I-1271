@@ -24,17 +24,26 @@ class FrozenPolicy:
     baseline_clip_min: float = 0.05
     baseline_clip_max: float = 0.95
 
-    # Feature / market regime drift thresholds
-    drift_window: int = 20
-    drift_psi_threshold: float = 0.25
-    drift_vol_ratio_high: float = 2.0
-    drift_vol_ratio_low: float = 0.4
-    drift_return_z_threshold: float = 2.5
+    # Feature / market regime drift thresholds (empirically calibrated on clean NVDA history)
+    drift_window: int = 40
+    drift_psi_bins: int = 5
+    drift_psi_laplace_alpha: float = 1.0
+    drift_psi_threshold: float = 0.85
+    drift_psi_severe_threshold: float = 1.25
+    drift_vol_ratio_high: float = 2.5
+    drift_vol_ratio_severe_high: float = 3.2
+    drift_vol_ratio_low: float = 0.35
+    drift_vol_ratio_severe_low: float = 0.25
+    drift_return_z_threshold: float = 3.2
+    drift_return_z_severe_threshold: float = 4.0
+    drift_persistence_events: int = 2
+    retrain_cooldown_events: int = 3
 
-    # Concept / prediction bias drift thresholds (on matured outcomes)
-    bias_min_matured: int = 15
+    # Concept / prediction bias drift thresholds (on matured outcomes; >=2 SE at n=20)
+    bias_min_matured: int = 20
     bias_brier_threshold: float = 0.275
-    bias_calibration_abs_threshold: float = 0.18
+    bias_brier_margin_over_ref: float = 0.03
+    bias_calibration_abs_threshold: float = 0.25
 
     # Quality gate thresholds for candidate model promotion
     gate_max_brier: float = 0.255

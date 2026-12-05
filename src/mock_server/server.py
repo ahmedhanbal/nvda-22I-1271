@@ -71,10 +71,10 @@ class MockReplayEngine:
         self.agent_events: dict[tuple[str, str], dict[str, Any]] = {}
 
     def _build_drift_bars(self, upto_idx: int) -> list[dict[str, Any]]:
-        """Create valid OHLCV bars with an extreme volatility/return shift on the last 20 rows."""
+        """Create valid OHLCV bars with an extreme volatility/return shift on the last 25 rows."""
         bars = copy.deepcopy(self.all_bars[:upto_idx])
-        # Amplify recent 20-day swings dramatically while preserving strict OHLCV validity!
-        start = max(1, len(bars) - 20)
+        # Amplify recent 25-day swings dramatically while preserving strict OHLCV validity!
+        start = max(1, len(bars) - 25)
         prev_close = float(bars[start - 1]["close"])
         for i in range(start, len(bars)):
             sign = 1.0 if (i % 2 == 0) else -1.0

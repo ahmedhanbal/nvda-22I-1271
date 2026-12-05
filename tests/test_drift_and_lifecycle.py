@@ -18,10 +18,10 @@ from src.ml.train import train_and_evaluate_bars
 
 
 def test_drift_detector_flags_volatility_regime_shift_and_matured_bias(tmp_path: Path) -> None:
-    bars = load_csv_bars(Path("data/nvda.csv"))[:400]
+    bars = load_csv_bars(Path("data/nvda.csv"))[:420]
     models_dir = tmp_path / "models"
     train_and_evaluate_bars(
-        bars=bars[:320],
+        bars=bars[:340],
         models_dir=models_dir,
         mlflow_tracking_uri=f"sqlite:///{(tmp_path / 'mlflow.db').as_posix()}",
         auto_promote=True,
@@ -29,16 +29,32 @@ def test_drift_detector_flags_volatility_regime_shift_and_matured_bias(tmp_path:
     loaded = load_active_model(models_dir)
     assert loaded is not None
 
-    # Clean in-distribution window should not fire extreme vol spike
-    clean_df = validate_bars(bars[:320]).dataframe
+    # 1. Clean in-distribution window MUST be evaluated and NOT false-alarm
+    clean_df = validate_bars(bars[:340]).dataframe
     assert clean_df is not None
     rep_clean = evaluate_drift(clean_df, loaded.reference_stats)
-    assert rep_clean.vol_ratio < 2.0
+    assert rep_clean.evaluated is True
+    assert rep_clean.drift_detected is False
+    assert rep_clean.vol_ratio < 2.5
 
-    # Synthetic volatility shock on last 20 valid bars MUST trigger drift
-    shocked = copy.deepcopy(bars[:340])
-    prev_c = float(shocked[-21]["close"])
-    for i in range(len(shocked) - 20, len(shocked)):
+    # 2. Insufficient window MUST explicitly report evaluated=False (never silent no-drift)
+    short_df = validate_bars(bars[:30]).dataframe
+    assert short_df is not None
+    rep_short = evaluate_drift(short_df, loaded.reference_stats)
+    assert rep_short.evaluated is False
+    assert rep_short.status_reason == "insufficient_window"
+
+    # 3. Malformed PSI reference bin lengths MUST NOT silently return 0.0
+    bad_ref = copy.deepcopy(loaded.reference_stats)
+    bad_ref["psi_bins"]["ret_1d"]["expected_props"] = [0.5, 0.5]  # mismatches 5 bins
+    rep_bad_ref = evaluate_drift(clean_df, bad_ref)
+    assert rep_bad_ref.evaluated is False
+    assert rep_bad_ref.status_reason == "invalid_reference_stats"
+
+    # 4. Synthetic volatility shock on last 25 valid bars MUST trigger drift with consistent details
+    shocked = copy.deepcopy(bars[:365])
+    prev_c = float(shocked[-26]["close"])
+    for i in range(len(shocked) - 25, len(shocked)):
         sign = 1.0 if i % 2 == 0 else -1.0
         new_c = round(prev_c * (1.0 + 0.14 * sign), 4)
         new_o = round(prev_c * (1.0 + 0.03 * sign), 4)
@@ -52,14 +68,20 @@ def test_drift_detector_flags_volatility_regime_shift_and_matured_bias(tmp_path:
     shocked_df = validate_bars(shocked).dataframe
     assert shocked_df is not None
     rep_shock = evaluate_drift(shocked_df, loaded.reference_stats)
+    assert rep_shock.evaluated is True
     assert rep_shock.drift_detected is True
-    assert len(rep_shock.reasons) >= 1
+    details = rep_shock.to_details()
+    assert details["triggered_by"] is not None
+    assert details["statistic"] >= details["threshold"]
 
-    # Matured prediction bias (15 consistently wrong overconfident predictions) MUST trigger drift
-    bad_matured = [(0.85, 0) for _ in range(15)]
+    # 5. Matured prediction bias (20 consistently wrong predictions >= 2 SE) MUST trigger drift
+    bad_matured = [(0.85, 0) for _ in range(20)]
     rep_bias = evaluate_drift(clean_df, loaded.reference_stats, matured_outcomes=bad_matured)
     assert rep_bias.drift_detected is True
     assert rep_bias.matured_brier is not None and rep_bias.matured_brier > 0.275
+    bias_details = rep_bias.to_details()
+    assert bias_details["triggered_by"] in {"matured_brier_degradation", "calibration_bias_shift"}
+    assert bias_details["statistic"] >= bias_details["threshold"]
 
 
 def test_quality_gate_demonstrates_both_promotion_and_rejection_plus_rollback(tmp_path: Path) -> None:

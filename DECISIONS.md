@@ -36,15 +36,19 @@
 - **Evaluation:** Expanding-window walk-forward time-series cross-validation (5 chronological folds, minimum 250 training rows). Reports Brier score, 60-day baseline Brier score, Brier skill `clamp(1 - model_brier / baseline_brier, 0, 1)`, raw accuracy, balanced accuracy, log-loss, and coverage.
 
 ## 5. Frozen Drift & Bias Detection Policy
-*(Fixed in `src/config.py`; runtime `.env` cannot override these policy constants during replay.)*
-- **Data / Regime Drift:** Evaluated on the latest 20 valid bars against the active model's training reference distribution:
-  - Feature Population Stability Index (PSI) across core return, volatility, and volume-z features: actionable if `max_psi >= 0.25`.
-  - Volatility regime shift: actionable if `vol_20d / ref_vol_20d >= 2.0` or `<= 0.4`.
-  - Return shift: actionable if `|mean_ret_20d - ref_mean_ret_20d| / (ref_vol_20d / sqrt(20)) >= 2.5`.
-- **Concept / Prediction Bias Drift:** Evaluated once `>= 15` valid matured outcomes exist:
-  - Rolling 15-event Brier score `>= 0.275`, OR
-  - Absolute calibration bias `|mean(probability_up) - mean(realized_up)| >= 0.18`.
-- **Cooldown & Deduplication:** Retraining is triggered on every *new* actionable drift episode (avoiding redundant retrain storms on identical unchanged snapshots while immediately triggering on new actionable events).
+*(Fixed in `src/config.py`; runtime `.env` cannot override these policy constants during replay. Thresholds were empirically calibrated by sliding over clean historical NVDA data to prevent small-window false alarms.)*
+- **Data / Regime Drift:** Evaluated on the latest **40 valid bars** against the active model's training reference distribution (explicitly returning `evaluated: false` with `insufficient_window` or `invalid_reference_stats` instead of silently returning no drift):
+  - Feature Population Stability Index (PSI) across 3 non-overlapping stationary daily features (`ret_1d`, `vol_log_z20`, `hl_range`) using **5 quantile bins**, **Laplace smoothing (`alpha=1.0`)**, and out-of-range value clipping so extreme shifts count in outer bins rather than being dropped: moderate `max_psi >= 0.85` (~95th pct on clean NVDA history), severe `>= 1.25`.
+  - Volatility regime shift: 5-day rolling median of `vol_20d` vs training median `vol_20d` (damps single-bar spikes): moderate `>= 2.5x` or `<= 0.35x`, severe `>= 3.2x` or `<= 0.25x`.
+  - Return mean shift: 40-day mean return z-score vs reference (calibrated for equity fat tails): moderate `|z| >= 3.2`, severe `|z| >= 4.0`.
+- **Concept / Prediction Bias Drift:** Evaluated once `>= 20` valid matured outcomes exist (so `2 SE ≈ 0.224` on binary labels):
+  - Rolling 20-event Brier score `>= max(0.275, ref_brier + 0.03)` (severe), OR
+  - Absolute calibration bias `|mean(probability_up) - mean(realized_up)| >= 0.25` (> 2.2 SE, severe).
+- **Multi-Signal Gating, Persistence & Cooldown:**
+  - Fires immediately on any **severe** breach or `>= 2` independent moderate signals.
+  - A single moderate warning escalates to actionable drift only after **2 consecutive events** (`drift_persistence_events=2`).
+  - Post-promotion cooldown (`retrain_cooldown_events=3`) suppresses non-severe retrain storms immediately after a promotion while still reacting immediately to severe shocks.
+  - `to_details()` always populates `triggered_by`, `statistic`, and `threshold` from the actual primary triggering signal so central evidence payloads are internally consistent.
 
 ## 6. Frozen Retraining, Quality Gate & Fallback Policy
 - **Minimum Safe Labeled Data:** `>= 120` valid labeled transitions required to train a candidate. If drift triggers when fewer valid labeled transitions exist, the agent logs `RETRAIN_REQUESTED` (`outcome="BLOCKED_INSUFFICIENT_DATA"`) locally and centrally, retains the incumbent model, and automatically resumes retraining as soon as valid bars accumulate to `>= 120`.
@@ -81,6 +85,8 @@
 - **2026-12-05 (DVC revision lookup):** `_read_dvc_revision()` initially only checked `/app/data/nvda.csv.dvc`; expanded search order (`Path.cwd()`, repo root, `/app`) so DVC MD5 hashes are recorded identically inside and outside Docker.
 - **2026-12-05 (Windows -> Linux entrypoint LF):** Enforced LF line endings via `.gitattributes` on `monitoring/alertmanager-entrypoint.sh` so `/bin/sh` executes cleanly inside `prom/alertmanager` on Windows hosts.
 - **2026-12-05 (SQLite persistence concurrency):** First `pytest` run caught two SQLite bugs in `src/agent/state.py`: (1) nested `self.set_kv()` opening a second connection inside an open write transaction caused a database lock on Windows; (2) `record_evidence_attempt` passed a raw `dict` instead of serialized JSON string into `CASE WHEN ? IS NOT NULL`. Fixed via shared-connection `_set_kv_conn`, explicit connection closing context manager, and serialized `receipt_str`; all 16/16 `pytest` cases then passed cleanly.
-- **2026-12-05 (CI DVC `pathspec` & MLflow `sqlalchemy` incompatibilities):** First CI run (`47488529878`) failed on `dvc pull` (`pathspec>=1.0` removed `_DIR_MARK` needed by `dvc==3.58.0`); second CI run (`47488808713`) and local `nvda-mlflow` container failed with `ImportError: cannot import name 'FallbackAsyncAdaptedQueuePool' from 'sqlalchemy.pool'` because `SQLAlchemy 2.1` broke `mlflow==2.19.0`. Pinned `"pathspec<1.0" "sqlalchemy<2.1"` in `Dockerfile` and `.github/workflows/ci.yml`; both local Compose `nvda-mlflow` and CI `pytest`+GHCR now pass cleanly.
+- **2026-12-05 (CI DVC `pathspec` & MLflow `sqlalchemy` incompatibilities):** First CI run (`47488529878`) failed on `dvc pull` (`pathspec>=1.0` removed `_DIR_MARK` needed by `dvc==3.58.0`); second CI run (`47488808713`) and local `nvda-mlflow` container failed with `ImportError: cannot import name 'FallbackAsyncAdaptedQueuePool' from 'sqlalchemy.pool'` because `SQLAlchemy 2.1` broke `mlflow==2.19.0`. Pinned `"pathspec<1.0" "sqlalchemy<2.1"` in `Dockerfile` and `.github/workflows/ci.yml`; both local Compose `nvda-mlflow` and CI `pytest`+GHCR (`47489014400`) passed cleanly.
+- **2026-12-05 (Drift detector statistical calibration):** Empirical sliding-window audit of our initial `src/drift/detector.py` (10 bins, 20-bar window, `1e-6` smoothing, single-signal OR) confirmed severe upward PSI bias (`(10-1)/20 = 0.45 > 0.25` plus empty-bin log blowups) that caused false-alarm retrains on clean mock replay events (`evt-0001`, `evt-0003`, `evt-0005`). Upgraded to 5 quantile bins, 40-bar window, Laplace `alpha=1.0`, out-of-range clipping, 5-day median `vol_20d`, `n=20` matured bias (> 2 SE) with relative Brier margin, explicit `evaluated` flag, consistent `triggered_by`/`statistic`/`threshold`, 2-event moderate persistence, and 3-event post-promotion cooldown.
+
 
 
