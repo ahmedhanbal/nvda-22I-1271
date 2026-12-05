@@ -122,6 +122,54 @@ def test_student_fastapi_endpoints_and_prometheus_metrics(tmp_path: Path) -> Non
         ):
             assert metric_name in text
 
+        # Verify lightweight Web Control Panel & runtime replay config alternative to .env
+        r_ui = client.get("/")
+        assert r_ui.status_code == 200
+        assert "NVDA Market Intelligence" in r_ui.text
+
+        r_cfg0 = client.get("/config/runtime")
+        assert r_cfg0.status_code == 200
+        assert r_cfg0.json()["data_mode"] == "offline"
+        assert r_cfg0.json()["token_configured"] is False
+
+        r_bad = client.post(
+            "/config/replay",
+            json={
+                "roll_no": "22I-1271",
+                "market_api_url": "not-a-url",
+                "market_api_token": "tok-secret-xyz",
+                "session_id": "sess-ui",
+            },
+        )
+        assert r_bad.status_code == 422
+
+        r_set = client.post(
+            "/config/replay",
+            json={
+                "roll_no": "22I-1271",
+                "market_api_url": "https://mock-replay.local/v1",
+                "market_api_token": "tok-secret-xyz",
+                "session_id": "sess-ui",
+                "poll_seconds": 3,
+                "bars_limit": 500,
+            },
+        )
+        assert r_set.status_code == 200
+        set_body = r_set.json()
+        assert set_body["market_api_url"] == "https://mock-replay.local"
+        assert set_body["session_id"] == "sess-ui"
+        assert "tok-secret-xyz" not in json.dumps(set_body)
+
+        r_cfg1 = client.get("/config/runtime")
+        assert r_cfg1.status_code == 200
+        assert r_cfg1.json()["data_mode"] == "replay"
+        assert r_cfg1.json()["token_configured"] is True
+        assert "tok-secret-xyz" not in r_cfg1.text
+
+        r_stop = client.post("/config/stop")
+        assert r_stop.status_code == 200
+        assert r_stop.json()["status"] == "stopped"
+
 
 def test_full_mock_replay_end_to_end(tmp_path: Path) -> None:
     """Exercise WAITING -> 503 retry -> INVALID_DATA abstain -> repair -> DRIFT+retrain+promote -> CLOSED -> FINISHED."""

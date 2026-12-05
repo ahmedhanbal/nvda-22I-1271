@@ -78,6 +78,9 @@ docker compose up --build -d
 ```
 The replay Operational AI Agent starts automatically on container boot, polls `/v1/session`, validates `/v1/bars`, submits idempotent decisions to `/v1/predictions`, autonomously retrains/promotes or rejects candidates on drift, and flushes operational evidence to `/v1/agent-events` through `evidence_deadline_utc`.
 
+### 2.3 Alternative to `.env`: Web Control Panel (`http://localhost:8000/`)
+If the stack is started in `offline` mode (without replay credentials in `.env`), open **`http://localhost:8000/`** in a browser to enter `ROLL_NO`, `MARKET_API_URL`, `MARKET_API_TOKEN`, `SESSION_ID`, `POLL_SECONDS`, and `BARS_LIMIT` manually and click **Connect & Start Replay Agent** (`POST /config/replay`). Secrets are held in process memory only (never returned by `GET /config/runtime` or written to logs), and frozen drift/quality-gate policy thresholds cannot be changed from the UI.
+
 ---
 
 ## 3. Single-Command Test, Train & DVC Reproduction
