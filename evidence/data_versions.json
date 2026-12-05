@@ -1,0 +1,30 @@
+{
+  "dataset_path": "data/nvda.csv",
+  "dvc_remote": "localstore (dvc_store/)",
+  "snapshots": [
+    {
+      "version": "v1",
+      "description": "Initial NVDA historical snapshot extracted from all_stocks_5yr.csv (2013-02-08 through 2016-12-30)",
+      "git_commit": "ebb054e",
+      "dvc_md5": "fff034de8dd6e988811681b7c199d596",
+      "size_bytes": 42397,
+      "rows": 982,
+      "start_date": "2013-02-08",
+      "end_date": "2016-12-30",
+      "file_sha256": "e457b2cdfe5b710a82a1e80bf5f2ffc6a020f4c5e87192d7f2242387db884cd8",
+      "reproduce_command": "git checkout ebb054e -- data/nvda.csv.dvc && dvc pull && dvc checkout"
+    },
+    {
+      "version": "v2",
+      "description": "Updated full NVDA historical snapshot through 2018-02-07 (277 additional trading sessions)",
+      "git_commit": "HEAD (v2 commit)",
+      "dvc_md5": "42b763422347afac23e5491c4f9b03a7",
+      "size_bytes": 55415,
+      "rows": 1259,
+      "start_date": "2013-02-08",
+      "end_date": "2018-02-07",
+      "file_sha256": "7d6111d0d9ec78b6b310038e1a65dd78ac76769dde5d3c96e46cdef531e17d48",
+      "reproduce_command": "dvc pull && dvc checkout"
+    }
+  ]
+}
